@@ -1,0 +1,70 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and learning statistics",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "level": { "type": "string" },
+        "streak": { "type": "integer" },
+        "totalWords": { "type": "integer" },
+        "masteredWords": { "type": "integer" },
+        "studyTime": { "type": "string" }
+      },
+      "required": ["uid", "name", "email"]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "Educational video content",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "thumbnail": { "type": "string" },
+        "duration": { "type": "string" },
+        "views": { "type": "string" },
+        "date": { "type": "string" },
+        "categories": { "type": "array", "items": { "type": "string" } },
+        "progress": { "type": "integer" }
+      },
+      "required": ["id", "title", "thumbnail"]
+    },
+    "Word": {
+      "title": "Word",
+      "description": "Vocabulary word in the user's notebook",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "term": { "type": "string" },
+        "pronunciation": { "type": "string" },
+        "definition": { "type": "string" },
+        "translation": { "type": "string" },
+        "category": { "type": "string" },
+        "status": { "type": "string", "enum": ["New Word", "Learning", "Mastered", "Struggling"] },
+        "learningProgress": { "type": "integer" },
+        "lastReviewed": { "type": "string" },
+        "isFavorite": { "type": "boolean" }
+      },
+      "required": ["id", "uid", "term"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/videos/{videoId}": {
+      "schema": "Video",
+      "description": "Public video library"
+    },
+    "/users/{uid}/words/{wordId}": {
+      "schema": "Word",
+      "description": "User's personal vocabulary notebook"
+    }
+  }
+}

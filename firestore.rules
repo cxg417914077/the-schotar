@@ -1,0 +1,121 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid}
+    // Fields:
+    //   - name: string (required)
+    //   - email: string (optional)
+    //   - level: string (optional)
+    //   - streak: number (optional)
+    //   - totalWords: number (optional)
+    //   - masteredWords: number (optional)
+    //   - studyTime: string (optional)
+    //
+    // Collection: videos
+    // Document ID: {videoId}
+    // Fields:
+    //   - title: string (required)
+    //   - description: string (optional)
+    //   - thumbnail: string (required)
+    //   - duration: string (optional)
+    //   - views: string (optional)
+    //   - date: string (optional)
+    //   - categories: list (optional)
+    //
+    // Collection: users/{uid}/words
+    // Document ID: {wordId}
+    // Fields:
+    //   - term: string (required)
+    //   - pronunciation: string (optional)
+    //   - definition: string (optional)
+    //   - translation: string (optional)
+    //   - category: string (optional)
+    //   - status: string (optional, enum)
+    //   - isFavorite: bool (optional)
+    //   - lastReviewed: string (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "cxg417914077@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasOnlyAllowedFields(allowedFields) {
+      return request.resource.data.keys().hasOnly(allowedFields);
+    }
+
+    function isValidUser(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() < 100)) &&
+             (!('level' in data) || (data.level is string && data.level.size() < 50)) &&
+             (!('streak' in data) || (data.streak is number)) &&
+             (!('totalWords' in data) || (data.totalWords is number)) &&
+             (!('masteredWords' in data) || (data.masteredWords is number)) &&
+             (!('studyTime' in data) || (data.studyTime is string && data.studyTime.size() < 50));
+    }
+
+    function isValidVideo(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.thumbnail is string && data.thumbnail.size() > 0 &&
+             (!('description' in data) || (data.description is string && data.description.size() < 2000)) &&
+             (!('categories' in data) || (data.categories is list && data.categories.size() < 20));
+    }
+
+    function isValidWord(data) {
+      return data.term is string && data.term.size() > 0 && data.term.size() < 100 &&
+             (!('pronunciation' in data) || (data.pronunciation is string && data.pronunciation.size() < 100)) &&
+             (!('definition' in data) || (data.definition is string && data.definition.size() < 1000)) &&
+             (!('translation' in data) || (data.translation is string && data.translation.size() < 1000)) &&
+             (!('category' in data) || (data.category is string && data.category.size() < 50)) &&
+             (!('status' in data) || (data.status in ['New Word', 'Learning', 'Mastered', 'Struggling'])) &&
+             (!('isFavorite' in data) || (data.isFavorite is bool)) &&
+             (!('lastReviewed' in data) || (data.lastReviewed is string));
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) && isValidUser(request.resource.data) && hasOnlyAllowedFields(['name', 'email', 'level', 'streak', 'totalWords', 'masteredWords', 'studyTime', 'role']);
+      allow update: if (isOwner(uid) && isValidUser(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin())) || isAdmin();
+    }
+
+    match /videos/{videoId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isValidVideo(request.resource.data);
+    }
+
+    match /users/{uid}/words/{wordId} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) && isValidWord(request.resource.data);
+      allow update: if isOwner(uid) && isValidWord(request.resource.data);
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
