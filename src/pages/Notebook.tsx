@@ -4,9 +4,8 @@ import { Word } from '../types';
 import { cn } from '../lib/utils';
 import { motion } from 'motion/react';
 import { useAuth } from '../App';
-import { db, handleFirestoreError, OperationType } from '../firebase';
-import { collection, onSnapshot, query, orderBy, doc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { useLanguage } from '../contexts/LanguageContext';
+import { MOCK_WORDS } from '../data/mockData';
 
 export default function Notebook() {
   const { user } = useAuth();
@@ -17,38 +16,30 @@ export default function Notebook() {
   useEffect(() => {
     if (!user) return;
 
-    const q = query(collection(db, 'users', user.uid, 'words'), orderBy('lastReviewed', 'desc'));
-    const unsub = onSnapshot(q, (snapshot) => {
-      const wordList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Word));
-      setWords(wordList);
-      setLoading(false);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/words`);
-      setLoading(false);
-    });
-
-    return () => unsub();
+    // Load from local storage or use mock data
+    const savedWords = localStorage.getItem(`words_${user.uid}`);
+    if (savedWords) {
+      setWords(JSON.parse(savedWords));
+    } else {
+      setWords(MOCK_WORDS);
+      localStorage.setItem(`words_${user.uid}`, JSON.stringify(MOCK_WORDS));
+    }
+    setLoading(false);
   }, [user]);
 
-  const toggleFavorite = async (word: Word) => {
-    if (!user) return;
-    const wordRef = doc(db, 'users', user.uid, 'words', word.id);
-    try {
-      await updateDoc(wordRef, { isFavorite: !word.isFavorite });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, wordRef.path);
-    }
+  const toggleFavorite = (word: Word) => {
+    const updatedWords = words.map(w => 
+      w.id === word.id ? { ...w, isFavorite: !w.isFavorite } : w
+    );
+    setWords(updatedWords);
+    localStorage.setItem(`words_${user?.uid}`, JSON.stringify(updatedWords));
   };
 
-  const deleteWord = async (id: string) => {
-    if (!user) return;
+  const deleteWord = (id: string) => {
     if (!window.confirm(t('notebook.deleteConfirm'))) return;
-    const wordRef = doc(db, 'users', user.uid, 'words', id);
-    try {
-      await deleteDoc(wordRef);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, wordRef.path);
-    }
+    const updatedWords = words.filter(w => w.id !== id);
+    setWords(updatedWords);
+    localStorage.setItem(`words_${user?.uid}`, JSON.stringify(updatedWords));
   };
 
   if (loading) {

@@ -14,16 +14,17 @@ import {
   Zap
 } from 'lucide-react';
 import { useParams } from 'react-router-dom';
-import { Video } from '../types';
+import { Video, Word } from '../types';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
-import { db, handleFirestoreError, OperationType } from '../firebase';
-import { doc, onSnapshot } from 'firebase/firestore';
 import { useLanguage } from '../contexts/LanguageContext';
+import { MOCK_VIDEOS } from '../data/mockData';
+import { useAuth } from '../App';
 
 export default function Player() {
   const { id } = useParams<{ id: string }>();
   const { t } = useLanguage();
+  const { user } = useAuth();
   const [video, setVideo] = useState<Video | null>(null);
   const [loading, setLoading] = useState(true);
   const [vocabDensity, setVocabDensity] = useState(45);
@@ -33,20 +34,44 @@ export default function Player() {
   useEffect(() => {
     if (!id) return;
 
-    const unsub = onSnapshot(doc(db, 'videos', id), (doc) => {
-      if (doc.exists()) {
-        setVideo({ id: doc.id, ...doc.data() } as Video);
-      } else {
-        setVideo(null);
-      }
+    // Simulate data loading
+    const timer = setTimeout(() => {
+      const foundVideo = MOCK_VIDEOS.find(v => v.id === id);
+      setVideo(foundVideo || null);
       setLoading(false);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.GET, `videos/${id}`);
-      setLoading(false);
-    });
+    }, 500);
 
-    return () => unsub();
+    return () => clearTimeout(timer);
   }, [id]);
+
+  const addToNotebook = (word: any) => {
+    if (!user) return;
+    
+    const newWord: Word = {
+      id: `w-${Date.now()}`,
+      term: word.text,
+      translation: word.def || 'Translation pending...',
+      pronunciation: word.phonetic || '',
+      definition: word.def || '',
+      category: 'Study Abroad', // Default category
+      status: 'Learning',
+      lastReviewed: new Date().toISOString(),
+      isFavorite: false
+    };
+
+    const savedWords = localStorage.getItem(`words_${user.uid}`);
+    const words = savedWords ? JSON.parse(savedWords) : [];
+    
+    // Check if word already exists
+    if (words.some((w: Word) => w.term.toLowerCase() === newWord.term.toLowerCase())) {
+      alert('Word already in notebook!');
+      return;
+    }
+
+    const updatedWords = [newWord, ...words];
+    localStorage.setItem(`words_${user.uid}`, JSON.stringify(updatedWords));
+    alert('Added to notebook!');
+  };
 
   if (loading) {
     return (
@@ -129,58 +154,28 @@ export default function Player() {
       <div className="flex flex-col lg:flex-row gap-8 h-[calc(100vh-160px)]">
         {/* Left: Video Player Section */}
         <div className="lg:w-[70%] flex flex-col gap-6">
-          <div className="relative aspect-video rounded-xl overflow-hidden bg-on-surface shadow-2xl group">
-            <div 
-              className="absolute inset-0 w-full h-full bg-cover bg-center"
-              style={{ backgroundImage: `url(${video.thumbnail})` }}
-            ></div>
-            
-            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-              <div className="w-20 h-20 bg-primary/90 text-white rounded-full flex items-center justify-center cursor-pointer shadow-lg transform scale-90 group-hover:scale-100 transition-transform">
-                <Play size={40} fill="currentColor" />
-              </div>
-            </div>
-
-            <div className="absolute bottom-0 left-0 right-0 glass-player p-6 flex flex-col gap-4 translate-y-2 group-hover:translate-y-0 transition-transform bg-black/60 backdrop-blur-md text-white">
-              <div className="relative w-full h-1.5 bg-white/20 rounded-full overflow-hidden cursor-pointer">
-                <div className="absolute top-0 left-0 h-full w-[45%] bg-primary shadow-[0_0_10px_rgba(0,97,148,0.5)]"></div>
-              </div>
-              
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-6">
-                  <Play size={20} fill="currentColor" className="cursor-pointer hover:text-sky-300" />
-                  <SkipForward size={20} className="cursor-pointer hover:text-sky-300" />
-                  <div className="flex items-center gap-2 group/vol">
-                    <Volume2 size={20} className="cursor-pointer" />
-                    <div className="w-0 group-hover/vol:w-20 overflow-hidden transition-all duration-300">
-                      <div className="h-1 w-20 bg-white/30 rounded-full">
-                        <div className="h-full w-2/3 bg-white rounded-full"></div>
-                      </div>
-                    </div>
+          <div className="relative aspect-video rounded-xl overflow-hidden bg-black shadow-2xl group">
+            {video.videoUrl ? (
+              <video 
+                src={video.videoUrl} 
+                controls 
+                className="w-full h-full"
+                poster={video.thumbnail}
+              />
+            ) : (
+              <>
+                <div 
+                  className="absolute inset-0 w-full h-full bg-cover bg-center"
+                  style={{ backgroundImage: `url(${video.thumbnail})` }}
+                ></div>
+                
+                <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="w-20 h-20 bg-primary/90 text-white rounded-full flex items-center justify-center cursor-pointer shadow-lg transform scale-90 group-hover:scale-100 transition-transform">
+                    <Play size={40} fill="currentColor" />
                   </div>
-                  <span className="text-sm font-medium tabular-nums">04:22 / 12:45</span>
                 </div>
-
-                <div className="flex items-center gap-6">
-                  <div className="flex items-center gap-3">
-                    <span className="text-[10px] uppercase tracking-widest text-white/60 font-bold">{t('player.vocabDensity')}</span>
-                    <input 
-                      type="range" 
-                      value={vocabDensity}
-                      onChange={(e) => setVocabDensity(parseInt(e.target.value))}
-                      className="w-24 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer accent-primary"
-                    />
-                  </div>
-                  <div className="flex bg-white/10 rounded-lg p-1">
-                    <button className="px-3 py-1 text-xs font-bold bg-white/20 rounded-md">{t('player.bilingual')}</button>
-                    <button className="px-3 py-1 text-xs font-medium text-white/60 hover:text-white">EN</button>
-                    <button className="px-3 py-1 text-xs font-medium text-white/60 hover:text-white">CN</button>
-                  </div>
-                  <Settings size={20} className="cursor-pointer hover:text-sky-300" />
-                  <Maximize size={20} className="cursor-pointer hover:text-sky-300" />
-                </div>
-              </div>
-            </div>
+              </>
+            )}
           </div>
 
           <div className="flex flex-col gap-2">
@@ -258,7 +253,10 @@ export default function Player() {
                               <Volume2 size={16} className="text-primary-container cursor-pointer hover:scale-110 transition-transform" />
                             </div>
                             <p className="text-sm text-on-surface-variant mb-4">{word.def}</p>
-                            <button className="w-full py-2 bg-primary text-white rounded-lg text-xs font-bold flex items-center justify-center gap-2 hover:bg-primary-container transition-colors">
+                            <button 
+                              onClick={() => addToNotebook(word)}
+                              className="w-full py-2 bg-primary text-white rounded-lg text-xs font-bold flex items-center justify-center gap-2 hover:bg-primary-container transition-colors"
+                            >
                               <Bookmark size={14} fill="currentColor" />
                               {t('player.addToNotebook')}
                             </button>

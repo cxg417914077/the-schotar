@@ -5,9 +5,8 @@ import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { cn } from '../lib/utils';
 import { useAuth } from '../App';
-import { db, handleFirestoreError, OperationType } from '../firebase';
-import { doc, getDoc, setDoc, collection, onSnapshot, query, limit } from 'firebase/firestore';
 import { useLanguage } from '../contexts/LanguageContext';
+import { MOCK_VIDEOS } from '../data/mockData';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -19,55 +18,21 @@ export default function Dashboard() {
   useEffect(() => {
     if (!user) return;
 
-    const initializeUser = async () => {
-      const userRef = doc(db, 'users', user.uid);
-      try {
-        const userDoc = await getDoc(userRef);
-        if (!userDoc.exists()) {
-          const initialStats: UserStats = {
-            name: user.displayName || 'Scholar',
-            level: 'Beginner',
-            streak: 0,
-            totalWords: 0,
-            masteredWords: 0,
-            studyTime: '0h 0m'
-          };
-          await setDoc(userRef, initialStats);
-          setStats(initialStats);
-        } else {
-          setStats(userDoc.data() as UserStats);
-        }
-      } catch (error) {
-        handleFirestoreError(error, OperationType.GET, `users/${user.uid}`);
-      }
-    };
-
-    initializeUser();
-
-    // Listen to user stats
-    const unsubStats = onSnapshot(doc(db, 'users', user.uid), (doc) => {
-      if (doc.exists()) {
-        setStats(doc.data() as UserStats);
-      }
-    }, (error) => {
-      handleFirestoreError(error, OperationType.GET, `users/${user.uid}`);
-    });
-
-    // Listen to videos
-    const q = query(collection(db, 'videos'), limit(4));
-    const unsubVideos = onSnapshot(q, (snapshot) => {
-      const videoList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Video));
-      setVideos(videoList);
+    // Simulate data loading from local source
+    const timer = setTimeout(() => {
+      setStats({
+        name: user.displayName || 'Scholar',
+        level: 'B2 Upper Intermediate',
+        streak: 12,
+        totalWords: 156,
+        masteredWords: 42,
+        studyTime: '42h 15m'
+      });
+      setVideos(MOCK_VIDEOS.slice(0, 4));
       setLoading(false);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, 'videos');
-      setLoading(false);
-    });
+    }, 500);
 
-    return () => {
-      unsubStats();
-      unsubVideos();
-    };
+    return () => clearTimeout(timer);
   }, [user]);
 
   if (loading || !stats) {

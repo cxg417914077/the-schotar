@@ -16,12 +16,11 @@ import {
   Trash2
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { db, handleFirestoreError, OperationType } from '../firebase';
-import { collection, onSnapshot, query, orderBy, doc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { Video, Word, SubtitleSentence } from '../types';
 import Parser from 'srt-parser-2';
 import { useAuth } from '../App';
 import { useLanguage } from '../contexts/LanguageContext';
+import { MOCK_VIDEOS } from '../data/mockData';
 
 export default function Admin() {
   const { user } = useAuth();
@@ -32,20 +31,22 @@ export default function Admin() {
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    const q = query(collection(db, 'videos'), orderBy('date', 'desc'));
-    const unsub = onSnapshot(q, (snapshot) => {
-      const videoList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Video));
+    // Load from local storage or use mock data
+    const savedVideos = localStorage.getItem('videos');
+    if (savedVideos) {
+      const videoList = JSON.parse(savedVideos);
       setVideos(videoList);
       if (videoList.length > 0 && !selectedVideoId) {
         setSelectedVideoId(videoList[0].id);
       }
-      setLoading(false);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, 'videos');
-      setLoading(false);
-    });
-
-    return () => unsub();
+    } else {
+      setVideos(MOCK_VIDEOS);
+      localStorage.setItem('videos', JSON.stringify(MOCK_VIDEOS));
+      if (MOCK_VIDEOS.length > 0 && !selectedVideoId) {
+        setSelectedVideoId(MOCK_VIDEOS[0].id);
+      }
+    }
+    setLoading(false);
   }, []);
 
   const handleSubtitleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -77,15 +78,13 @@ export default function Admin() {
         };
       });
 
-      try {
-        const videoRef = doc(db, 'videos', selectedVideoId);
-        await updateDoc(videoRef, { subtitles });
-        alert(t('admin.uploadSuccess'));
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `videos/${selectedVideoId}`);
-      } finally {
-        setUploading(false);
-      }
+      const updatedVideos = videos.map(v => 
+        v.id === selectedVideoId ? { ...v, subtitles } : v
+      );
+      setVideos(updatedVideos);
+      localStorage.setItem('videos', JSON.stringify(updatedVideos));
+      alert(t('admin.uploadSuccess'));
+      setUploading(false);
     };
     reader.readAsText(file);
   };
@@ -100,25 +99,17 @@ export default function Admin() {
     'Daily life': 'categories.dailyLife'
   };
 
-  const deleteVideo = async (id: string) => {
+  const deleteVideo = (id: string) => {
     if (!window.confirm(t('admin.deleteConfirmVideo'))) return;
-    const videoRef = doc(db, 'videos', id);
-    try {
-      await deleteDoc(videoRef);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, videoRef.path);
-    }
+    const updatedVideos = videos.filter(v => v.id !== id);
+    setVideos(updatedVideos);
+    localStorage.setItem('videos', JSON.stringify(updatedVideos));
   };
 
-  const clearAllContent = async () => {
+  const clearAllContent = () => {
     if (!window.confirm(t('admin.deleteAllConfirm'))) return;
-    try {
-      for (const video of videos) {
-        await deleteDoc(doc(db, 'videos', video.id));
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, 'videos');
-    }
+    setVideos([]);
+    localStorage.setItem('videos', JSON.stringify([]));
   };
 
   return (

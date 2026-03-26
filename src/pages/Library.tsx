@@ -4,9 +4,8 @@ import { Video } from '../types';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { cn } from '../lib/utils';
-import { db, handleFirestoreError, OperationType } from '../firebase';
-import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { useLanguage } from '../contexts/LanguageContext';
+import { MOCK_VIDEOS } from '../data/mockData';
 
 export default function Library() {
   const { t } = useLanguage();
@@ -17,17 +16,13 @@ export default function Library() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const q = query(collection(db, 'videos'), orderBy('date', 'desc'));
-    const unsub = onSnapshot(q, (snapshot) => {
-      const videoList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Video));
-      setVideos(videoList);
+    // Simulate data loading
+    const timer = setTimeout(() => {
+      setVideos(MOCK_VIDEOS);
       setLoading(false);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, 'videos');
-      setLoading(false);
-    });
+    }, 500);
 
-    return () => unsub();
+    return () => clearTimeout(timer);
   }, []);
 
   const categoryMap: Record<string, string> = {

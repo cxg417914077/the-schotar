@@ -1,7 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
-import { auth, loginWithGoogle, logout } from './firebase';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import Dashboard from './pages/Dashboard';
@@ -11,9 +9,17 @@ import Player from './pages/Player';
 import Admin from './pages/Admin';
 import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
 
+// Mock User Type
+interface MockUser {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  photoURL: string | null;
+}
+
 // Auth Context
 interface AuthContextType {
-  user: FirebaseUser | null;
+  user: MockUser | null;
   loading: boolean;
   login: () => Promise<void>;
   logout: () => Promise<void>;
@@ -43,16 +49,7 @@ function AppContent() {
       await login();
     } catch (error: any) {
       console.error('Login failed:', error);
-      
-      if (error.code === 'auth/popup-blocked') {
-        setLoginError('Popup was blocked by your browser. Please allow popups for this site and try again.');
-      } else if (error.code === 'auth/popup-closed-by-user') {
-        setLoginError('Login window was closed before completion. Please try again.');
-      } else if (error.code === 'auth/cancelled-popup-request') {
-        // Ignore this one as it's usually a side effect of multiple clicks
-      } else {
-        setLoginError('An unexpected error occurred during login. Please try again.');
-      }
+      setLoginError('An unexpected error occurred during login. Please try again.');
     } finally {
       setIsLoggingIn(false);
     }
@@ -118,27 +115,34 @@ function AppContent() {
 }
 
 export default function App() {
-  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [user, setUser] = useState<MockUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
-      setLoading(false);
-    });
-    return () => unsubscribe();
+    // Check local storage for saved user
+    const savedUser = localStorage.getItem('mock_user');
+    if (savedUser) {
+      setUser(JSON.parse(savedUser));
+    }
+    setLoading(false);
   }, []);
 
   const login = async () => {
-    await loginWithGoogle();
+    // Simulate network delay
+    await new Promise(resolve => setTimeout(resolve, 800));
+    const mockUser: MockUser = {
+      uid: 'mock-user-123',
+      email: 'scholar@example.com',
+      displayName: 'The Scholar',
+      photoURL: 'https://i.pravatar.cc/150?u=scholar'
+    };
+    setUser(mockUser);
+    localStorage.setItem('mock_user', JSON.stringify(mockUser));
   };
 
   const handleLogout = async () => {
-    try {
-      await logout();
-    } catch (error) {
-      console.error('Logout failed:', error);
-    }
+    setUser(null);
+    localStorage.removeItem('mock_user');
   };
 
   return (
